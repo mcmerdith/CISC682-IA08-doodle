@@ -86,11 +86,13 @@ fun App() {
                                 val event = awaitPointerEvent()
                                 event.changes.forEach {
                                     it.consume()
-                                    val x = it.position.x / size.width * width;
-                                    val y = it.position.y / size.height * height;
-                                    Log.d("Canvas", "x: ${x}, y: ${y}")
                                     val newCanvas = canvas.toMutableList()
-                                    newCanvas[index(x.roundToInt(), y.roundToInt())] = Color.Red
+                                    val positions = mutableListOf(it.position, *it.historical.map { e -> e.position }.toTypedArray())
+                                    for (position in positions) {
+                                        val x = position.x / size.width * width;
+                                        val y = position.y / size.height * height;
+                                        newCanvas[index(x.roundToInt(), y.roundToInt())] = Color.Red
+                                    }
                                     canvas = newCanvas
                                 }
                             }
