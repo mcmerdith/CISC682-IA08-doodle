@@ -1,39 +1,36 @@
 package com.cisc682.ia8doodle
 
+import android.graphics.Bitmap
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.collection.intListOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.util.fastForEachIndexed
 import com.cisc682.ia8doodle.ui.theme.Ia8doodleTheme
 import kotlin.math.roundToInt
-import kotlin.random.Random
+import androidx.core.graphics.createBitmap
 
 
 class MainActivity : ComponentActivity() {
@@ -57,9 +54,11 @@ fun App() {
         return x + y * width
     }
 
-    var bsize by rememberSaveable { mutableFloatStateOf(1F) }
-    var canvas by rememberSaveable {
-        mutableStateOf(List(width * height) { Color.White })
+    var bsize by rememberSaveable { mutableStateOf(3F) }
+//    val bitmap = rememberSaveable { createBitmap(width, height).apply { eraseColor(Color.White.toArgb()) }}
+//    val image = remember(bitmap) { bitmap.asImageBitmap() }
+    val canvas = rememberSaveable {
+        mutableStateListOf(*Array(width * height) { Color.White })
     }
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         Column(
@@ -68,32 +67,42 @@ fun App() {
                 .fillMaxSize()
         ) {
             Row {
-                Button(onClick = {
-                    val newCanvas = canvas.toMutableList()
-                    newCanvas[index(Random.nextInt(width), Random.nextInt(height))] =
-                        Color(Random.nextInt(0xFFFFFF))
-                    canvas = newCanvas
-                }) {
-                    Text("Tool")
-                }
+                Slider(
+                    value = bsize,
+                    steps = 3,
+                    onValueChange = { v -> bsize = v },
+                    valueRange = 1f..9f
+                )
             }
             Canvas(
                 modifier = Modifier
                     .aspectRatio(width.toFloat() / height.toFloat())
-                    .fillMaxSize().pointerInput(Unit) {
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
                         awaitEachGesture {
                             while (true) {
                                 val event = awaitPointerEvent()
                                 event.changes.forEach {
                                     it.consume()
-                                    val newCanvas = canvas.toMutableList()
-                                    val positions = mutableListOf(it.position, *it.historical.map { e -> e.position }.toTypedArray())
+                                    val positions = mutableListOf(
+                                        it.position,
+                                        *it.historical.map { e -> e.position }.toTypedArray()
+                                    )
                                     for (position in positions) {
-                                        val x = position.x / size.width * width;
-                                        val y = position.y / size.height * height;
-                                        newCanvas[index(x.roundToInt(), y.roundToInt())] = Color.Red
+                                        val offset = (bsize / 2).toInt()
+                                        val x = (position.x / size.width * width).roundToInt();
+                                        val y = (position.y / size.height * height).roundToInt();
+                                        if (offset == 0) {
+                                            canvas[index(x, y)] =
+                                                Color.Red
+                                        } else {
+                                            for (oX in -offset..offset) {
+                                                for (oY in -offset..offset) {
+                                                    canvas[index(x + oX, y + oY)] = Color.Red
+                                                }
+                                            }
+                                        }
                                     }
-                                    canvas = newCanvas
                                 }
                             }
                         }
