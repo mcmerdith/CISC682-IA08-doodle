@@ -27,7 +27,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +68,7 @@ fun App() {
     val height = 600
 
     // Setup the basic tool parameters
-    var brushSize by rememberSaveable { mutableFloatStateOf(10f) }
+    var brushSize by rememberSaveable { mutableIntStateOf(5) }
     var brushColor by remember { mutableStateOf(CanvasColor.Black) }
     var backgroundColor by remember { mutableStateOf(CanvasColor.White) }
     var erasing by rememberSaveable { mutableStateOf(false) }
@@ -96,12 +95,12 @@ fun App() {
             ) {
                 Slider(
                     modifier = Modifier.fillMaxWidth(0.8f),
-                    value = brushSize,
+                    value = brushSize.toFloat(),
                     steps = 50,
-                    onValueChange = { v -> brushSize = v },
+                    onValueChange = { v -> brushSize = v.roundToInt() },
                     valueRange = 1f..50f
                 )
-                Text(text = "Size ${brushSize.roundToInt()}")
+                Text(text = "Size $brushSize")
             }
             // Main toolbar
             Row(
@@ -137,24 +136,32 @@ fun App() {
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             while (true) {
-                                var previousPosition: Offset; // TODO: handle gaps
+                                var previousPosition: Offset? = null
                                 // Get the gestures that have recently happened
                                 val event = awaitPointerEvent()
                                 event.changes.forEach {
+                                    // Consume the event
                                     it.consume()
+                                    if (!it.previousPressed) {
+                                        // Clear the previous position if this is a new stroke
+                                        previousPosition = null
+                                        // Take a snapshot for undo
+                                        // TODO
+                                    }
                                     // Create a list with the current and historical changes
                                     val positions = mutableListOf(
                                         it.position,
                                         *it.historical.map { e -> e.position }.toTypedArray()
                                     )
                                     // Calculate the brush parameters
-                                    val radius = (brushSize / 2).roundToInt().coerceAtLeast(1)
+                                    val radius = brushSize.coerceAtLeast(1)
                                     val rSquared = radius * radius // for making the brush a circle
-                                    var previousPosition: Offset;
+                                    val rHalf = radius / 2 // for checking gaps
                                     for (position in positions) {
                                         // Convert the absolute pixel values to the canvas scale
                                         val x = (position.x / size.width * width).roundToInt()
                                         val y = (position.y / size.height * height).roundToInt()
+                                        // TODO bridge gaps
                                         // Draw the blob
                                         for (oX in -radius..radius) {
                                             val pX = x + oX
@@ -176,6 +183,8 @@ fun App() {
                                                 }
                                             }
                                         }
+                                        // Save this as the previous position
+                                        previousPosition = position
                                         // Update the action counter to rerender
                                         actionCount++
                                     }
